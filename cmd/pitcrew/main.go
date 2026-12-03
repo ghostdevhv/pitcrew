@@ -15,6 +15,7 @@ import (
 
 	"github.com/ghostdevhv/pitcrew/internal/audit"
 	"github.com/ghostdevhv/pitcrew/internal/config"
+	"github.com/ghostdevhv/pitcrew/internal/creds"
 	"github.com/ghostdevhv/pitcrew/internal/generate"
 	"github.com/ghostdevhv/pitcrew/internal/guards"
 	"github.com/ghostdevhv/pitcrew/internal/leakcheck"
@@ -40,6 +41,12 @@ func main() {
 		code = cmdGenerate(args)
 	case "profile":
 		code = cmdProfile(args)
+	case "creds":
+		code = cmdCreds(args)
+	case "env":
+		code = cmdEnv(args)
+	case "exec":
+		code = cmdExec(args)
 	case "check":
 		code = cmdCheck(args)
 	case "hook":
@@ -68,6 +75,9 @@ Usage:
   pitcrew init --profile <dir>     validate a profile, make it active, link guards, generate files
   pitcrew generate [--profile <dir>] [--out <dir>]
                                 generate Claude Code files (default: <profile>/build/claude-code)
+  pitcrew creds                    build agent-only AWS config and kubeconfig (allowed entries only)
+  pitcrew exec -- <cmd> [args]     run a command as an agent: agent-only creds, guards first on PATH
+  pitcrew env                      print the agent environment as shell exports
   pitcrew check "<command>"        dry-run the prod guard against a shell command
   pitcrew doctor                   check tools, profile, guards and hooks
   pitcrew leakcheck                scan staged changes for secrets and company terms (pre-commit)
@@ -298,6 +308,15 @@ func cmdDoctor(args []string) int {
 		check(lerr == nil, "guard links present in "+gdir)
 		_, serr := os.Stat(filepath.Join(p.Dir, "build", "claude-code", ".claude", "settings.json"))
 		check(serr == nil, "generated Claude Code files present")
+		cp := creds.PathsFor(p)
+		if len(p.Guards.AllowedAWSProfiles) > 0 {
+			st, aerr := os.Stat(cp.AWSConfig)
+			check(aerr == nil && st.Mode().Perm() == 0o600, "agent-only AWS config present and private (pitcrew creds)")
+		}
+		if len(p.Guards.AllowedKubeContexts) > 0 {
+			st, kerr := os.Stat(cp.Kubeconfig)
+			check(kerr == nil && st.Mode().Perm() == 0o600, "agent-only kubeconfig present and private (pitcrew creds)")
+		}
 	}
 	hp, _ := exec.Command("git", "-C", coreRoot(), "config", "core.hooksPath").Output()
 	check(strings.TrimSpace(string(hp)) == "hooks", "leak-check pre-commit hook enabled in the core repo")
@@ -328,5 +347,97 @@ func cmdProfile(args []string) int {
 	fmt.Println("     list production patterns, and add your company's leak-check terms.")
 	fmt.Printf("  2. pitcrew init --profile %s\n", dir)
 	fmt.Println("  3. pitcrew doctor")
+	return 0
+}
+
+func guardsDir() string { return filepath.Join(coreRoot(), "guards", "bin") }
+
+func cmdCreds(args []string) int {
+	p, err := config.Load("")
+	if err != nil {
+		fail("%v", err)
+	}
+	rep, err := creds.Build(p, guards.RealBinary("kubectl"))
+	if err != nil {
+		fail("creds: %v", err)
+	}
+	paths := creds.PathsFor(p)
+	if len(rep.AWSProfiles) > 0 {
+		fmt.Printf("✓ AWS: %d allowed profile(s) %v -> %s\n", len(rep.AWSProfiles), rep.AWSProfiles, paths.AWSConfig)
+		if len(rep.AWSSessions) > 0 {
+			fmt.Printf("  with sessions %v\n", rep.AWSSessions)
+		}
+	} else {
+		fmt.Println("- AWS: no allowed profiles; agents get no AWS config")
+	}
+	if len(rep.KubeContexts) > 0 {
+		fmt.Printf("✓ Kubernetes: %d allowed context(s) %v -> %s\n", len(rep.KubeContexts), rep.KubeContexts, paths.Kubeconfig)
+	} else {
+		fmt.Println("- Kubernetes: no allowed contexts; agents get no kubeconfig")
+	}
+	for _, w := range rep.Warnings {
+		fmt.Println("! " + w)
+	}
+	fmt.Println("Files are readable by you only (0600). Re-run after changing your AWS config, kubeconfig or allow-lists.")
+	return 0
+}
+
+func agentEnv() []string {
+	p, err := config.Load("")
+	if err != nil {
+		fail("%v", err)
+	}
+	env, err := creds.AgentEnv(p, guardsDir(), os.Environ())
+	if err != nil {
+		fail("%v", err)
+	}
+	return env
+}
+
+func cmdEnv(args []string) int {
+	keys := map[string]bool{"PATH": true, "PITCREW_PROFILE": true, "AWS_CONFIG_FILE": true,
+		"AWS_SHARED_CREDENTIALS_FILE": true, "KUBECONFIG": true}
+	for _, kv := range agentEnv() {
+		k, v, _ := strings.Cut(kv, "=")
+		if keys[k] {
+			fmt.Printf("export %s=%q\n", k, v)
+		}
+	}
+	fmt.Println("unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN AWS_PROFILE AWS_DEFAULT_PROFILE")
+	return 0
+}
+
+func cmdExec(args []string) int {
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		fail("usage: pitcrew exec -- <command> [args...]")
+	}
+	env := agentEnv()
+	var path string
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			path = v
+		}
+	}
+	bin := args[0]
+	if !strings.Contains(bin, "/") {
+		found := ""
+		for _, dir := range filepath.SplitList(path) {
+			c := filepath.Join(dir, bin)
+			if st, err := os.Stat(c); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+				found = c
+				break
+			}
+		}
+		if found == "" {
+			fail("exec: %s not found on PATH", bin)
+		}
+		bin = found
+	}
+	if err := syscall.Exec(bin, args, env); err != nil {
+		fail("exec %s: %v", bin, err)
+	}
 	return 0
 }

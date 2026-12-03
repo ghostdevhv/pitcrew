@@ -56,7 +56,10 @@ make build                                   # -> bin/pitcrew
 bin/pitcrew profile new ~/pitcrew-profile-myco   # 1. starter profile for your company
 $EDITOR ~/pitcrew-profile-myco/pitcrew.toml     # 2. allow-list non-prod accounts/clusters, list prod patterns
 bin/pitcrew init --profile ~/pitcrew-profile-myco   # 3. validate, activate, link guards, generate files
-bin/pitcrew doctor                           # 4. check everything is in place
+bin/pitcrew creds                            # 4. agent-only AWS config + kubeconfig (allowed entries only)
+bin/pitcrew doctor                           # 5. check everything is in place
+
+bin/pitcrew exec -- claude                   # run an agent with agent-only creds and guards on PATH
 ```
 
 Then try the guard:
@@ -94,10 +97,11 @@ pitcrew/  (core, generic)                             pitcrew-profile-<company>/
 
 ### The prod guard
 
-One policy, enforced at two layers that don't depend on each other:
+One policy, enforced at three layers that don't depend on each other:
 
 | Layer | How | Covers |
 |---|---|---|
+| Agent-only credentials | `pitcrew creds` writes AWS config and kubeconfig with only allowed entries; `pitcrew exec` runs agents with them and strips ambient AWS keys | Production credentials are not present for agents at all |
 | Harness hook | `pitcrew hook` as a Claude Code `PreToolUse` hook; exit 2 blocks | Every shell command the agent runs |
 | Command wrappers | `guards/bin/aws`, `kubectl`, ... link to `bin/pitcrew`; put first on the agents' `PATH` | Any harness, scripts, nested shells |
 
@@ -120,7 +124,7 @@ goes to the audit log.
 | Prod guard: hook + wrappers + audit log | Working, tested |
 | Claude Code generator, `profile new`, `doctor` | Working |
 | Leak-check pre-commit hook | Working |
-| Isolated credentials for agents | In progress |
+| Agent-only credentials (`creds`, `exec`, `env`) | Working, tested |
 | Decisions log + morning check-in | Role and skills written |
 | `pitcrewd` engine: task queue, launcher, account fallback, local API | Planned |
 | OpenCode adapter | Planned |

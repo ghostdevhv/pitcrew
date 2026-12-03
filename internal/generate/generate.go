@@ -171,6 +171,7 @@ func ClaudeCode(coreRoot string, p *config.Profile, outDir, crewBin string) ([]s
 				"Read(~/.claude/.credentials.json)",
 				"Read(~/.codex/auth.json)",
 				"Read(~/.local/share/opencode/auth.json)",
+				"Read(" + filepath.Join(p.Dir, "creds") + "/**)",
 			},
 		},
 		"hooks": map[string]any{
