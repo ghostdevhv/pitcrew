@@ -1,0 +1,5 @@
+name = "reviewer"
+description = "Independently reviews a pull request for correctness, tests and fit with the task, and requests changes when needed. Never edits the code itself."
+tier = "strong"
+where = "cloud"
+skills = ["review-checklist"]

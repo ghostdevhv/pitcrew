@@ -1,0 +1,5 @@
+name = "decisions-log"
+description = "Each morning, turns yesterday's meeting notes, key chat threads and the owner's check-in into dated decision entries, and prepares the owner's check-in questions."
+tier = "standard"
+where = "cloud"
+skills = ["decisions-log", "morning-checkin"]

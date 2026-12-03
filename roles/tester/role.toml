@@ -1,0 +1,5 @@
+name = "tester"
+description = "Deploys a pull request to an allowed staging or predeploy environment, runs end-to-end and smoke tests there, and posts the evidence on the PR."
+tier = "strong"
+where = "laptop"
+skills = ["staging-deploy", "escalate"]

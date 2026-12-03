@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Blocks secrets and company content from entering the personal core repo.
+ROOT="$(git rev-parse --show-toplevel)"
+if [[ ! -x "$ROOT/bin/pitcrew" ]]; then
+  echo "pre-commit: bin/pitcrew not built; run 'make build' first" >&2
+  exit 1
+fi
+exec "$ROOT/bin/pitcrew" leakcheck

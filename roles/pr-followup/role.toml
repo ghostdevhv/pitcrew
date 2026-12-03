@@ -1,0 +1,5 @@
+name = "pr-followup"
+description = "Looks after the mesh's open pull requests until merged: addresses review comments, fixes CI failures and merge conflicts, and asks the owner about anything that needs judgment."
+tier = "strong"
+where = "cloud"
+skills = ["pr-reply", "review-checklist", "escalate"]

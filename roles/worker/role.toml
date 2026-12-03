@@ -1,0 +1,6 @@
+name = "worker"
+description = "Does one task end to end: writes a context brief, plans, implements, adds tests, and opens a draft pull request."
+# The launcher raises this to "deep" for medium and large tasks.
+tier = "strong"
+where = "cloud"
+skills = ["context-brief", "pr-reply", "escalate"]

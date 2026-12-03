@@ -1,0 +1,6 @@
+name = "security"
+description = "Security review of a pull request: secrets, permissions, network exposure, injection, dependency risk, and whether the change matches the ticket."
+# The launcher raises this to "deep" for IAM, network and auth changes.
+tier = "strong"
+where = "cloud"
+skills = ["security-checklist"]

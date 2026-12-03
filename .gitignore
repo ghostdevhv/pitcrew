@@ -1,0 +1,9 @@
+__pycache__/
+.DS_Store
+# built binary and guard links (recreated by make build / pitcrew init)
+bin/pitcrew
+guards/bin/*
+!guards/bin/.keep
+# profiles never live in this repo
+pitcrew.toml
+pitcrew-profile-*/
