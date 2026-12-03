@@ -1,0 +1,51 @@
+# pitcrew profile. Keep this directory on the company machine only; never commit it to the
+# pitcrew core repo. Run `pitcrew init --profile <this dir>` after editing.
+
+[profile]
+name = "my-company"
+
+[harness]
+primary = "claude-code"
+fallbacks = []              # e.g. ["opencode"] once configured
+
+# Roles ask for a tier; map each tier to a model your harness accepts.
+[models.claude-code]
+deep = "opus"               # hardest planning and sensitive reviews (e.g. a top-tier model)
+strong = "opus"             # worker, reviewer, security, tester, PR follow-up
+standard = "sonnet"         # dispatcher, decisions log
+fast = "haiku"
+
+[guards]
+# ALLOW-LIST. Agents may only use these AWS profiles and kube contexts (shell-style globs).
+# Anything not listed is blocked. Start with nothing and add non-production names only.
+allowed_aws_profiles = []   # e.g. ["myco-staging", "myco-sandbox"]
+allowed_kube_contexts = []  # e.g. ["staging-*", "dev-*"]
+
+# Any command using a guarded tool (aws, kubectl, helm, terraform, ...) that matches one of
+# these case-insensitive regexes is refused, whatever the profile or context.
+blocked_patterns = ['\bprod\b', 'production']
+
+# guarded_tools = ["aws", "kubectl", "helm", ...]   # optional: override the default list
+audit_log = "~/.local/state/pitcrew/audit.log"
+
+[leak_guard]
+# Words that must never appear in the pitcrew core repo: company name, internal domains,
+# account IDs. The pre-commit hook blocks commits that contain them.
+blocked_terms = []          # e.g. ["myco", "myco.internal", "<your-aws-account-id>"]
+
+[tracker]
+kind = "jira"               # jira | github-issues | linear
+
+[chat]
+kind = "slack"
+
+[context]
+checkin_channel = ""        # private channel for the morning check-in
+read_channels = []          # work channels agents may read
+meeting_notes_query = ""    # where meeting notes arrive (e.g. an email search)
+decisions_log = ""          # where the decisions log lives (doc URL or channel)
+
+[approvals]
+merge = "always"
+large_plan = "always"
+replies_to_others = "draft"

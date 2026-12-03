@@ -38,6 +38,8 @@ func main() {
 		code = cmdInit(args)
 	case "generate":
 		code = cmdGenerate(args)
+	case "profile":
+		code = cmdProfile(args)
 	case "check":
 		code = cmdCheck(args)
 	case "hook":
@@ -62,6 +64,7 @@ func usage() {
 	fmt.Fprint(os.Stderr, `pitcrew `+version+`
 
 Usage:
+  pitcrew profile new <dir>        create a starter profile (company config) to edit
   pitcrew init --profile <dir>     validate a profile, make it active, link guards, generate files
   pitcrew generate [--profile <dir>] [--out <dir>]
                                 generate Claude Code files (default: <profile>/build/claude-code)
@@ -309,4 +312,21 @@ func errOr(err error, f func() string) string {
 		return err.Error()
 	}
 	return f()
+}
+
+func cmdProfile(args []string) int {
+	if len(args) != 2 || args[0] != "new" {
+		fail("usage: pitcrew profile new <dir>")
+	}
+	if err := config.NewProfileDir(args[1]); err != nil {
+		fail("%v", err)
+	}
+	dir := config.Expand(args[1])
+	fmt.Printf("✓ created %s/pitcrew.toml\n", dir)
+	fmt.Println("Next:")
+	fmt.Println("  1. Edit it: allow-list your non-production AWS profiles and kube contexts,")
+	fmt.Println("     list production patterns, and add your company's leak-check terms.")
+	fmt.Printf("  2. pitcrew init --profile %s\n", dir)
+	fmt.Println("  3. pitcrew doctor")
+	return 0
 }

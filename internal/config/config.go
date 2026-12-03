@@ -2,6 +2,7 @@
 package config
 
 import (
+	_ "embed"
 	"errors"
 	"fmt"
 	"os"
@@ -168,4 +169,23 @@ func Load(explicit string) (*Profile, error) {
 		return nil, fmt.Errorf("invalid profile %s:\n  - %s", dir, strings.Join(problems, "\n  - "))
 	}
 	return &Profile{Dir: dir, File: f, Guards: g}, nil
+}
+
+//go:embed template.toml
+var Template []byte
+
+// NewProfileDir writes a starter profile into dir. It refuses to overwrite an existing one.
+func NewProfileDir(dir string) error {
+	dir = Expand(dir)
+	dst := filepath.Join(dir, "pitcrew.toml")
+	if _, err := os.Stat(dst); err == nil {
+		return fmt.Errorf("%s already exists", dst)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "skills"), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("build/\ncreds/\n"), 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(dst, Template, 0o600)
 }
